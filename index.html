@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kiwi Cricket</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cricket">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* VOICE: plain, quick, made for the side of a field with one thumb.
+   IDEA: the scorer's book, one line a kid, a box a ball.
+   PICTURE: every kid's line at once, with a keypad held at the bottom.
+   COLOUR and TYPE: brand.md, ink #1e2a30 on white, one accent #3d7a68, Aptos.
+   LAYOUT: one column, phone first. Tabs on top, the lines, the keypad fixed below. */
+:root{--ink:#1e2a30;--paper:#ffffff;--accent:#3d7a68}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 Aptos,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.bgmark{position:fixed;top:-20px;right:-40px;width:min(60vw,320px);color:var(--accent);opacity:.07;pointer-events:none;z-index:0}
+.bgmark svg{width:100%;height:auto;display:block}
+main{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(170px + env(safe-area-inset-bottom))}
+main.nopad{padding-bottom:40px}
+h1{font-size:22px;line-height:1.1;margin:4px 0 6px;font-weight:600}
+nav{display:flex;border-bottom:1px solid var(--ink);margin:0 -12px 8px;padding:0 12px;position:sticky;top:0;padding-top:env(safe-area-inset-top);background:var(--paper);z-index:3}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;font:inherit;font-weight:600;color:var(--ink);padding:10px 0;min-height:46px;cursor:pointer}
+nav button[aria-selected=true]{border-bottom-color:var(--accent);color:var(--accent)}
+button{font:inherit;color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:0;border-bottom:1px solid var(--ink);padding:6px 0;width:100%;border-radius:0}
+input:focus{outline:2px solid var(--accent);outline-offset:2px}
+.team{display:flex;margin:2px 0 6px}
+.team div{flex:1;font-size:13px}
+.team b{display:block;font-size:26px;line-height:1.1}
+.team div:last-child b{color:var(--accent)}
+.line{display:block;width:100%;background:none;border:0;border-bottom:1px solid #1e2a3022;padding:8px 6px 9px;text-align:left}
+.line.sel{background:#3d7a6814;box-shadow:inset 4px 0 0 var(--accent)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:14px;white-space:nowrap}
+.st b{font-size:17px}
+.done{color:var(--accent)}
+.balls{display:flex;gap:3px;align-items:center}
+.balls i{flex:1;height:26px;border:1px solid #1e2a3066;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:600;max-width:34px}
+.balls i.on{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.balls i.out{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.balls i.nx{border:2px solid var(--accent)}
+.balls .gap{width:8px;flex:none}
+.balls .ex{font-size:12px;width:26px;flex:none;text-align:center}
+.pad{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--paper);border-top:1px solid var(--ink);padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+.pad .in{max-width:560px;margin:0 auto}
+.now{font-size:14px;margin:0 0 6px;display:flex;justify-content:space-between}
+.now b{font-size:16px}
+.keys{display:grid;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.keys+.keys{margin-top:6px}
+.k{min-height:52px;border:1px solid var(--accent);background:var(--accent);color:var(--paper);font-size:22px;font-weight:600;border-radius:4px}
+.k.alt{background:var(--paper);color:var(--ink);border-color:var(--ink);font-size:16px}
+.k.w2{grid-column:span 2}
+.k:disabled{opacity:.35;cursor:default}
+ul{list-style:none;margin:0;padding:0}
+.add{display:flex;gap:10px;margin:16px 0}
+.btn{min-height:48px;border:1px solid var(--ink);background:var(--paper);font-size:17px;font-weight:600;border-radius:4px;padding:0 18px}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #1e2a3022;min-height:52px}
+.x{background:none;border:0;font-size:14px;text-decoration:underline;min-height:44px;padding:0 6px}
+.x:disabled{opacity:.3}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:44px;height:44px;border:1px solid var(--ink);background:none;font-size:20px;border-radius:4px}
+.note{font-size:14px;margin:10px 0}
+.empty{padding:20px 0}
+.game{display:flex;gap:10px;margin:8px 0 14px}
+.game label{flex:1;font-size:13px}
+.game label.d{flex:.8}
+.save{width:100%;margin:6px 0 14px}
+details{border-bottom:1px solid #1e2a3022;padding:10px 0}
+summary{cursor:pointer;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+summary b{color:var(--accent);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:right;padding:5px 4px;border-bottom:1px solid #1e2a3022}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600}
+h3{font-size:17px;margin:18px 0 2px;font-weight:600}
+textarea{font:inherit;font-size:14px;width:100%;min-height:90px;border:1px solid var(--ink);padding:8px;color:var(--ink);background:var(--paper)}
+</style>
+</head>
+<body>
+<div class="bgmark"><svg class="lib-mark" data-lib="mark:koru" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 580" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+  
+  <path d="M 120 560 C 150 470, 380 350, 380 200 L 378.7 192.8 L 377.0 185.7 L 375.0 178.7 L 372.7 171.9 L 370.1 165.3 L 367.1 158.9 L 363.9 152.6 L 360.5 146.6 L 356.7 140.8 L 352.7 135.2 L 348.5 129.9 L 344.1 124.8 L 339.5 120.0 L 334.6 115.4 L 329.6 111.1 L 324.5 107.1 L 319.2 103.4 L 313.7 100.0 L 308.1 96.8 L 302.5 94.0 L 296.7 91.5 L 290.9 89.2 L 285.0 87.3 L 279.1 85.6 L 273.2 84.3 L 267.2 83.2 L 261.3 82.5 L 255.3 82.0 L 249.4 81.8 L 243.5 82.0 L 237.7 82.4 L 232.0 83.0 L 226.4 84.0 L 220.8 85.2 L 215.4 86.7 L 210.0 88.4 L 204.8 90.3 L 199.8 92.5 L 194.9 94.9 L 190.1 97.6 L 185.5 100.4 L 181.1 103.4 L 176.9 106.6 L 172.9 110.0 L 169.1 113.6 L 165.5 117.3 L 162.0 121.1 L 158.8 125.1 L 155.9 129.2 L 153.1 133.4 L 150.6 137.7 L 148.3 142.1 L 146.2 146.5 L 144.4 151.0 L 142.8 155.6 L 141.5 160.2 L 140.3 164.8 L 139.4 169.4 L 138.8 174.1 L 138.3 178.7 L 138.1 183.3 L 138.1 187.9 L 138.4 192.4 L 138.8 196.9 L 139.5 201.3 L 140.3 205.6 L 141.4 209.9 L 142.7 214.1 L 144.1 218.2 L 145.8 222.1 L 147.6 226.0 L 149.6 229.7 L 151.7 233.3 L 154.0 236.8 L 156.5 240.1 L 159.1 243.3 L 161.8 246.4 L 164.6 249.2 L 167.6 251.9 L 170.6 254.5 L 173.8 256.9 L 177.0 259.1 L 180.3 261.1 L 183.7 262.9 L 187.2 264.6 L 190.7 266.1 L 194.2 267.4 L 197.8 268.5 L 201.3 269.5 L 204.9 270.2 L 208.6 270.8 L 212.2 271.2 L 215.7 271.4 L 219.3 271.5 L 222.8 271.4 L 226.3 271.1 L 229.8 270.6 L 233.2 270.0 L 236.5 269.2 L 239.8 268.3 L 243.0 267.2 L 246.1 266.0 L 249.2 264.6 L 252.1 263.1 L 255.0 261.5 L 257.7 259.7 L 260.3 257.9 L 262.8 255.9 L 265.2 253.8 L 267.5 251.6 L 269.7 249.4 L 271.7 247.0 L 273.6 244.6 L 275.3 242.1 L 277.0 239.5 L 278.5 236.9 L 279.8 234.3 L 281.0 231.6 L 282.1 228.8 L 283.0 226.1 L 283.8 223.3 L 284.4 220.5 L 284.9 217.7 L 285.3 214.9 L 285.5 212.1 L 285.6 209.3 L 285.5 206.5 L 285.4 203.8 L 285.1 201.1 L 284.6 198.4 L 284.1 195.8 L 283.4 193.3 L 282.6 190.7 L 281.7 188.3 L 280.6 185.9 L 279.5 183.6 L 278.3 181.4 L 276.9 179.2 L 275.5 177.1 L 274.0 175.1 L 272.4 173.2 L 270.8 171.4 L 269.0 169.7 L 267.2 168.1 L 265.4 166.6 L 263.4 165.2 L 261.5 163.9 L 259.4 162.7 L 257.4 161.6 L 255.3 160.6 L 253.2 159.8 L 251.0 159.0 L 248.9 158.4 L 246.7 157.8 L 244.5 157.4 L 242.3 157.1 L 240.2 156.9 L 238.0 156.8 L 235.8 156.8 L 233.7 156.9 L 231.6 157.1 L 229.5 157.4 L 227.5 157.8 L 225.5 158.3 L 223.5 158.9 L 221.6 159.6 L 219.7 160.3 L 217.9 161.2 L 216.1 162.1 L 214.4 163.1 L 212.8 164.2 L 211.2 165.3 L 209.7 166.6 L 208.3 167.8 L 206.9 169.2 L 205.6 170.5 L 204.4 172.0 L 203.3 173.5 L 202.3 175.0 L 201.3 176.5 L 200.4 178.1 L 199.7 179.8 L 198.9 181.4 L 198.3 183.1 L 197.8 184.7 L 197.3 186.4 L 197.0 188.1 L 196.7 189.8 L 196.5 191.5 L 196.4 193.2 L 196.4 194.9 L 196.4 196.5 L 196.6 198.2 L 196.8 199.8 L 197.1 201.4 L 197.4 203.0 L 197.8 204.5 L 198.4 206.0 L 198.9 207.5 L 199.6 208.9 L 200.3 210.3 L 201.0 211.7 L 201.8 213.0 L 202.7 214.2 L 203.6 215.4 L 204.6 216.5 L 205.6 217.6 L 206.7 218.6 L 207.8 219.6 L 209.0 220.5 L 210.1 221.3 L 211.3 222.1 L 212.6 222.8 L 213.8 223.4 L 215.1 224.0 L 216.4 224.5 L 217.7 224.9 L 219.0 225.3 L 220.3 225.6 L 221.6 225.8"/>
+  <circle cx="221.6" cy="225.8" r="20" fill="currentColor" stroke="none"/>
+</svg></div>
+<main id="app"><h1>Kiwi Cricket</h1><p class="note">Loading.</p></main>
+<div id="pad"></div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const nice = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'}); };
+
+let shared = ls.get('kc-shared') || {squad: [], minus: 3, games: []};
+let tab = ls.get('kc-tab') || 'bat';
+let sel = ls.get('kc-sel') || {bowl:null, bat:null};
+let confirmFinish = false, copied = '';
+let draft = ls.get('kc-draft');
+
+/* Bowling balls: '0'-'6' runs, 'W' wicket, 'wd' wide, 'nb' no ball. Older 'b' and 'w' read as '0' and 'wd'. */
+const fixBall = b => b === 'b' ? '0' : b === 'w' ? 'wd' : b;
+function fresh(){ return {date: today(), vs: '', kids: {}}; }
+if (!draft) draft = fresh();
+for (const n in draft.kids) draft.kids[n].bowl = draft.kids[n].bowl.map(fixBall);
+function kidOf(name){ if (!draft.kids[name]) draft.kids[name] = {bowl: [], bat: []}; return draft.kids[name]; }
+function keep(){ ls.set('kc-draft', draft); ls.set('kc-sel', sel); ls.set('kc-tab', tab); }
+
+const isEx = b => b === 'wd' || b === 'nb';
+const legalBalls = k => k.bowl.map(fixBall).filter(b => !isEx(b));
+const legal = k => legalBalls(k).length;
+const extras = (k, over) => { let n = 0, l = 0; for (const b of k.bowl.map(fixBall)){ if (!isEx(b)) l++; else if (over === 0 || (over === 1 && l < 6) || (over === 2 && l >= 6)) n++; } return n; };
+const given = k => legalBalls(k).reduce((a,b) => a + (b === 'W' ? 0 : +b), 0);
+const wkts = k => legalBalls(k).filter(b => b === 'W').length;
+const runs = k => k.bat.reduce((a,b) => a + (b === 'W' ? 0 : +b), 0);
+const outs = k => k.bat.filter(b => b === 'W').length;
+const total = (k, m) => runs(k) - outs(k) * (m ?? shared.minus);
+
+function sums(){
+  let r = 0, o = 0, g = 0, w = 0, x = 0;
+  for (const n of shared.squad){ const k = kidOf(n); r += runs(k); o += outs(k); g += given(k); w += wkts(k); x += extras(k, 0); }
+  return {r, o, s: r - o * shared.minus, g, w, x};
+}
+
+function boxes(vals, withEx, k){
+  let h = '<span class="balls">';
+  for (let i = 0; i < 12; i++){
+    if (i === 6) h += withEx ? '<span class="ex">+' + extras(k, 1) + '</span>' : '<span class="gap"></span>';
+    const v = vals[i];
+    h += '<i class="' + (v === 'W' ? 'out' : v !== undefined ? 'on' : i === vals.length ? 'nx' : '') + '">' + (v !== undefined ? esc(v) : '') + '</i>';
+  }
+  if (withEx) h += '<span class="ex">+' + extras(k, 2) + '</span>';
+  return h + '</span>';
+}
+
+function lines(kind){
+  if (!shared.squad.length) return '<p class="empty">No kids yet. Add them on the Kids tab.</p>';
+  return shared.squad.map(n => {
+    const k = kidOf(n);
+    let st, bx;
+    if (kind === 'bat'){
+      st = (k.bat.length >= 12 ? '<span class="done">Done </span>' : '') + runs(k) + ' runs' + (outs(k) ? ', ' + outs(k) + ' out' : '') + ' &nbsp;<b>' + total(k) + '</b>';
+      bx = boxes(k.bat, false);
+    } else {
+      st = (legal(k) >= 12 ? '<span class="done">Done </span>' : '') + given(k) + ' runs' + (wkts(k) ? ', <b>' + wkts(k) + ' wkt</b>' : '');
+      bx = boxes(legalBalls(k), true, k);
+    }
+    return '<button class="line' + (sel[kind] === n ? ' sel' : '') + '" data-a="pick" data-n="' + esc(n) + '"><span class="top"><span class="nm">' + esc(n) + '</span><span class="st">' + st + '</span></span>' + bx + '</button>';
+  }).join('');
+}
+
+function pad(){
+  const el = $('#pad');
+  if (tab !== 'bat' && tab !== 'bowl'){ el.innerHTML = ''; return; }
+  const kind = tab, n = sel[kind] && shared.squad.includes(sel[kind]) ? sel[kind] : null;
+  const k = n ? kidOf(n) : null;
+  const full = !k || (kind === 'bat' ? k.bat.length >= 12 : legal(k) >= 12);
+  const undo = k && (kind === 'bat' ? k.bat.length : k.bowl.length);
+  const d = full ? ' disabled' : '';
+  let keys;
+  if (kind === 'bat'){
+    keys = '<div class="keys">' + ['0','1','2','3','4'].map(v => '<button class="k" data-a="key" data-v="' + v + '"' + d + '>' + v + '</button>').join('') + '</div>'
+      + '<div class="keys">' + ['5','6'].map(v => '<button class="k" data-a="key" data-v="' + v + '"' + d + '>' + v + '</button>').join('')
+      + '<button class="k alt" data-a="key" data-v="W"' + d + '>Out</button><button class="k alt w2" data-a="undo"' + (undo ? '' : ' disabled') + '>Undo</button></div>';
+  } else {
+    keys = '<div class="keys">' + ['0','1','2','3','4'].map(v => '<button class="k" data-a="key" data-v="' + v + '"' + d + '>' + v + '</button>').join('') + '</div>'
+      + '<div class="keys"><button class="k" data-a="key" data-v="6"' + d + '>6</button><button class="k alt" data-a="key" data-v="W"' + d + '>Wicket</button>'
+      + '<button class="k alt" data-a="key" data-v="wd"' + d + '>Wide</button><button class="k alt" data-a="key" data-v="nb"' + d + '>No ball</button>'
+      + '<button class="k alt" data-a="undo"' + (undo ? '' : ' disabled') + '>Undo</button></div>';
+  }
+  const word = kind === 'bat' ? 'Batting' : 'Bowling';
+  const info = !k ? 'Tap a name' : (kind === 'bat' ? k.bat.length : legal(k)) + ' of 12';
+  el.innerHTML = '<div class="pad"><div class="in"><p class="now"><span>' + word + ': <b>' + (n ? esc(n) : '') + '</b></span><span>' + info + '</span></p>' + keys + '</div></div>';
+}
+
+function kidsView(){
+  return '<ul>' + shared.squad.map((n,i) => '<li class="row"><span>' + esc(n) + '</span><span><button class="x" data-a="up" data-i="' + i + '"' + (i ? '' : ' disabled') + '>Up</button><button class="x" data-a="rm" data-i="' + i + '">Remove</button></span></li>').join('') + '</ul>'
+    + '<form class="add" id="addf"><input id="nm" placeholder="Kid\'s name" autocomplete="off" aria-label="Kid\'s name"><button class="btn go">Add</button></form>'
+    + '<div class="row"><span>Runs off for each out</span><span class="step"><button data-a="minus" data-v="-1" aria-label="Less">−</button><b>' + shared.minus + '</b><button data-a="minus" data-v="1" aria-label="More">+</button></span></div>'
+    + '<h3>Backup</h3><p class="note">Everything is kept on this phone only. Copy the season now and then and paste it into an email or a note.</p>'
+    + '<button class="btn save" data-a="copy">' + (copied || 'Copy the season') + '</button>'
+    + '<details><summary>Put a backup back</summary><p class="note">Paste a copied season here. It replaces what is on this phone.</p><textarea id="bk" aria-label="Backup"></textarea><button class="btn go save" data-a="restore">Put it back</button></details>';
+}
+
+function gamesView(){
+  const t = sums();
+  let h = '<div class="game"><label>Playing<input id="vs" value="' + esc(draft.vs) + '" autocomplete="off"></label><label class="d">Date<input id="dt" type="date" value="' + esc(draft.date) + '"></label></div>'
+    + '<p class="note">This game: we scored ' + t.s + ' (' + t.r + ' runs, ' + t.o + ' out). They scored ' + t.g + ' off the bat, with ' + t.x + (t.x === 1 ? ' wide or no ball' : ' wides and no balls') + ', and lost ' + t.w + (t.w === 1 ? ' wicket' : ' wickets') + '.</p>'
+    + '<button class="btn go save" data-a="finish">' + (confirmFinish ? 'Tap again to save and start a new game' : 'Finish and save this game') + '</button>';
+  if (!shared.games.length) return h + '<p class="empty">No games saved yet.</p>';
+  h += '<h3>This season</h3>';
+  h += shared.games.slice().reverse().map(g => {
+    const m = g.minus ?? shared.minus;
+    const r = g.kids.reduce((a,k) => a + runs(k), 0), o = g.kids.reduce((a,k) => a + outs(k), 0);
+    return '<details><summary><span>' + esc(nice(g.date)) + (g.vs ? ' v ' + esc(g.vs) : '') + '</span><b>' + (r - o*m) + '</b></summary>'
+      + '<table><tr><th>Kid</th><th>Runs</th><th>Out</th><th>Total</th><th>Wkts</th><th>Given</th></tr>'
+      + g.kids.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + runs(k) + '</td><td>' + outs(k) + '</td><td>' + total(k, m) + '</td><td>' + wkts(k) + '</td><td>' + given(k) + '</td></tr>').join('')
+      + '<tr><th>Team</th><th>' + r + '</th><th>' + o + '</th><th>' + (r - o*m) + '</th><th></th><th></th></tr></table></details>';
+  }).join('');
+  return h;
+}
+
+function render(){
+  const t = sums();
+  const tabs = [['bat','Bat'],['bowl','Bowl'],['kids','Kids'],['games','Games']];
+  let body = '';
+  if (tab === 'bat') body = '<div class="team"><div>Runs<b>' + t.r + '</b></div><div>Outs<b>' + t.o + '</b></div><div>Score<b>' + t.s + '</b></div></div>' + lines('bat');
+  if (tab === 'bowl') body = '<div class="team"><div>Runs off bat<b>' + t.g + '</b></div><div>Extras<b>' + t.x + '</b></div><div>Wickets<b>' + t.w + '</b></div></div>' + lines('bowl');
+  if (tab === 'kids') body = kidsView();
+  if (tab === 'games') body = gamesView();
+  const m = $('#app');
+  m.className = (tab === 'bat' || tab === 'bowl') ? '' : 'nopad';
+  m.innerHTML = '<h1>Kiwi Cricket' + (draft.vs ? ' v ' + esc(draft.vs) : '') + '</h1>'
+    + '<nav role="tablist">' + tabs.map(([k,l]) => '<button role="tab" data-a="tab" data-t="' + k + '" aria-selected="' + (tab === k) + '">' + l + '</button>').join('') + '</nav>'
+    + body;
+  pad();
+}
+
+function saveShared(){ ls.set('kc-shared', shared); return true; }
+
+async function act(e){
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a;
+  if (a !== 'finish') confirmFinish = false;
+  if (a !== 'copy') copied = '';
+  const kind = tab, n = sel[kind];
+  if (a === 'tab') tab = b.dataset.t;
+  if (a === 'pick') sel[kind] = b.dataset.n;
+  if (a === 'key' && n){ if (kind === 'bat') kidOf(n).bat.push(b.dataset.v); else kidOf(n).bowl.push(b.dataset.v); }
+  if (a === 'undo' && n){ if (kind === 'bat') kidOf(n).bat.pop(); else kidOf(n).bowl.pop(); }
+  if (a === 'rm'){ shared.squad.splice(+b.dataset.i, 1); saveShared(); }
+  if (a === 'up'){ const i = +b.dataset.i; [shared.squad[i-1], shared.squad[i]] = [shared.squad[i], shared.squad[i-1]]; saveShared(); }
+  if (a === 'minus'){ shared.minus = Math.max(0, Math.min(20, shared.minus + +b.dataset.v)); saveShared(); }
+  if (a === 'copy'){ try { await navigator.clipboard.writeText(JSON.stringify({kiwiCricket: 1, shared, draft})); copied = 'Copied. Paste it into an email or a note.'; } catch(err){ copied = 'Could not copy on this phone'; } }
+  if (a === 'restore'){ try { const d = JSON.parse($('#bk').value); if (!d.shared || !Array.isArray(d.shared.squad)) throw 0; shared = d.shared; draft = d.draft || fresh(); saveShared(); copied = 'Backup put back'; } catch(err){ copied = 'That paste is not a backup from this app'; } }
+  if (a === 'finish'){
+    if (!confirmFinish) confirmFinish = true;
+    else {
+      confirmFinish = false;
+      shared.games.push({date: draft.date, vs: draft.vs, minus: shared.minus, kids: shared.squad.map(n => ({name: n, bowl: kidOf(n).bowl, bat: kidOf(n).bat}))});
+      ls.set('kc-last', draft);
+      draft = fresh(); sel = {bowl:null, bat:null}; keep();
+      saveShared();
+    }
+  }
+  keep(); render();
+}
+$('#app').addEventListener('click', act);
+$('#pad').addEventListener('click', act);
+$('#app').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#nm').value.trim();
+  if (v && !shared.squad.includes(v)){ shared.squad.push(v); saveShared(); }
+  render(); $('#nm').focus();
+});
+$('#app').addEventListener('input', e => {
+  if (e.target.id === 'vs') draft.vs = e.target.value;
+  if (e.target.id === 'dt' && e.target.value) draft.date = e.target.value;
+  keep();
+});
+
+if (!shared.squad.length) tab = 'kids';
+render();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

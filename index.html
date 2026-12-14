@@ -89,6 +89,9 @@ th:first-child,td:first-child{text-align:left}
 th{font-weight:600}
 h3{font-size:17px;margin:18px 0 2px;font-weight:600}
 h4{font-size:15px;margin:14px 0 0;font-weight:600}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:0;border-bottom:1px solid var(--ink);padding:6px 0;width:100%;border-radius:0}
+select:focus{outline:2px solid var(--accent);outline-offset:2px}
+.more>summary{border:1px solid var(--ink);border-radius:4px;padding:0 14px;font-weight:600;margin-top:14px}
 textarea{font:inherit;font-size:14px;width:100%;min-height:90px;border:1px solid var(--ink);padding:8px;color:var(--ink);background:var(--paper)}
 </style>
 </head>
@@ -208,10 +211,11 @@ function kidsView(){
 }
 
 /* Scorecards. A game is {date, vs, minus, kids: [{name, bat, bowl}]}. */
+const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const cnt = (arr, v) => arr.filter(b => b === v).length;
 const ov = l => Math.floor(l / 6) + (l % 6 ? '.' + l % 6 : '');
 const conceded = k => given(k) + cnt(k.bowl, 'wd') + cnt(k.bowl, 'nb');
-function nowGame(){ return {date: draft.date, vs: draft.vs, minus: shared.minus, kids: shared.squad.map(n => ({name: n, bat: kidOf(n).bat, bowl: kidOf(n).bowl}))}; }
+function nowGame(){ return {date: draft.date, vs: draft.vs, pod: draft.pod || '', mascot: draft.mascot || '', minus: shared.minus, kids: shared.squad.map(n => ({name: n, bat: kidOf(n).bat, bowl: kidOf(n).bowl}))}; }
 function prep(g){
   const m = g.minus ?? shared.minus;
   const kids = g.kids.map(k => ({name: k.name, bat: k.bat, bowl: k.bowl.map(fixBall)}));
@@ -222,16 +226,18 @@ function prep(g){
   const wd = kids.reduce((a,k) => a + cnt(k.bowl, 'wd'), 0), nb = kids.reduce((a,k) => a + cnt(k.bowl, 'nb'), 0);
   return {m, kids, bats, bowls, t, top, best, wd, nb};
 }
+const awards = g => [g.pod ? 'Player of the day: ' + g.pod : '', g.mascot ? 'Mascot: ' + g.mascot : ''].filter(Boolean);
 const stars = c => [c.top && runs(c.top) ? 'Most runs: ' + c.top.name + ' ' + runs(c.top) : '', c.best && wkts(c.best) ? 'Best bowling: ' + c.best.name + ' ' + wkts(c.best) + ' for ' + conceded(c.best) : ''].filter(Boolean);
 function cardHTML(g, done, id){
   const c = prep(g), t = c.t, m = c.m;
   let h = '<div class="res"><span>Us <b>' + t.s + '</b></span><span>Them <b>' + t.th + '</b></span><span class="lead">' + gap(t.s, t.th, done) + '</span></div>';
+  if (awards(g).length) h += '<p class="note">' + esc(awards(g).join('. ')) + '.</p>';
   h += '<h4>Our batting</h4>';
   if (!c.bats.length) h += '<p class="note">No balls faced yet.</p>';
   else h += '<table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>Out</th><th>Total</th></tr>'
     + c.bats.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + runs(k) + '</td><td>' + k.bat.length + '</td><td>' + cnt(k.bat,'4') + '</td><td>' + cnt(k.bat,'6') + '</td><td>' + outs(k) + '</td><td>' + total(k, m) + '</td></tr>').join('')
     + '<tr><th>Team</th><th>' + t.r + '</th><th>' + c.bats.reduce((a,k) => a + k.bat.length, 0) + '</th><th>' + c.bats.reduce((a,k) => a + cnt(k.bat,'4'), 0) + '</th><th>' + c.bats.reduce((a,k) => a + cnt(k.bat,'6'), 0) + '</th><th>' + t.o + '</th><th>' + t.s + '</th></tr></table>'
-    + '<p class="note">' + t.r + ' runs, less ' + (t.o * m) + ' for ' + t.o + ' out, is ' + t.s + '.</p>';
+    + '<p class="note">' + pl(t.r, 'run') + ', less ' + (t.o * m) + ' for ' + t.o + ' out, is ' + t.s + '.</p>';
   h += '<h4>Our bowling</h4>';
   if (!c.bowls.length) h += '<p class="note">No balls bowled yet.</p>';
   else h += '<table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Wd</th><th>Nb</th></tr>'
@@ -244,17 +250,17 @@ function cardHTML(g, done, id){
 }
 function cardText(g, done){
   const c = prep(g), t = c.t, m = c.m;
-  const L = ['Kiwi Cricket' + (g.vs ? ' v ' + g.vs : '') + ', ' + nice(g.date), 'Us ' + t.s + ', them ' + t.th + '. ' + gap(t.s, t.th, done) + '.', '', 'OUR BATTING'];
+  const L = ['Kiwi Cricket' + (g.vs ? ' v ' + g.vs : '') + ', ' + nice(g.date), 'Us ' + t.s + ', them ' + t.th + '. ' + gap(t.s, t.th, done) + '.', ...awards(g), '', 'OUR BATTING'];
   for (const k of c.bats){
-    const bits = [runs(k) + ' off ' + k.bat.length + ' balls'];
+    const bits = [runs(k) + ' off ' + pl(k.bat.length, 'ball')];
     if (cnt(k.bat,'4')) bits.push(cnt(k.bat,'4') + ' x 4');
     if (cnt(k.bat,'6')) bits.push(cnt(k.bat,'6') + ' x 6');
     if (outs(k)) bits.push('out ' + outs(k));
     L.push(k.name + ': ' + bits.join(', ') + '. Total ' + total(k, m));
   }
-  L.push('Team: ' + t.r + ' runs, ' + t.o + ' out (less ' + (t.o * m) + '), ' + t.s, '', 'OUR BOWLING');
+  L.push('Team: ' + pl(t.r, 'run') + ', ' + t.o + ' out (less ' + (t.o * m) + '), ' + t.s, '', 'OUR BOWLING');
   for (const k of c.bowls){
-    const bits = [ov(legal(k)) + ' overs', conceded(k) + ' runs', wkts(k) + (wkts(k) === 1 ? ' wicket' : ' wickets')];
+    const bits = [pl(+ov(legal(k)), 'over'), pl(conceded(k), 'run'), wkts(k) + (wkts(k) === 1 ? ' wicket' : ' wickets')];
     const ex = cnt(k.bowl,'wd') + cnt(k.bowl,'nb');
     if (ex) bits.push(ex + ' wd/nb');
     L.push(k.name + ': ' + bits.join(', '));
@@ -277,32 +283,51 @@ function season(){
   }
   return Object.values(p).sort((a,b) => b.r - a.r);
 }
+function turns(){
+  const out = [];
+  for (const [key, word] of [['pod', 'Player of the day'], ['mascot', 'Mascot']]){
+    const c = {};
+    for (const g of shared.games) if (g[key]) c[g[key]] = (c[g[key]] || 0) + 1;
+    const had = Object.entries(c).sort((a,b) => b[1] - a[1]).map(([n, x]) => n + (x > 1 ? ' x ' + x : ''));
+    const not = shared.squad.filter(n => !c[n]);
+    if (had.length) out.push(word + ': ' + had.join(', ') + '.' + (not.length ? ' Not yet: ' + not.join(', ') + '.' : ''));
+  }
+  return out;
+}
 function seasonHTML(){
   const s = season();
   return '<table><tr><th>Kid</th><th>Gms</th><th>R</th><th>Best</th><th>Out</th><th>W</th><th>R off</th></tr>'
     + s.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + k.g + '</td><td>' + k.r + '</td><td>' + k.hi + '</td><td>' + k.o + '</td><td>' + k.w + '</td><td>' + k.c + '</td></tr>').join('') + '</table>'
     + '<p class="note">R is runs scored. Best is the most in one game. W is wickets taken. R off is runs given away bowling.</p>'
+    + turns().map(x => '<p class="note">' + esc(x) + '</p>').join('')
     + '<button class="btn save" data-a="share" data-g="season">' + (shareMsg.id === 'season' ? shareMsg.text : 'Share season totals') + '</button>';
 }
 function seasonText(){
   const gs = shared.games, won = gs.filter(g => { const t = prep(g).t; return t.s > t.th; }).length, lost = gs.filter(g => { const t = prep(g).t; return t.s < t.th; }).length;
   const L = ['Kiwi Cricket season, ' + gs.length + (gs.length === 1 ? ' game' : ' games') + ': won ' + won + ', lost ' + lost + (gs.length - won - lost ? ', tied ' + (gs.length - won - lost) : ''), ''];
-  for (const k of season()) L.push(k.name + ': ' + k.r + ' runs in ' + k.g + (k.g === 1 ? ' game' : ' games') + ' (best ' + k.hi + '), ' + k.w + (k.w === 1 ? ' wicket' : ' wickets') + ' for ' + k.c);
+  for (const k of season()) L.push(k.name + ': ' + pl(k.r, 'run') + ' in ' + k.g + (k.g === 1 ? ' game' : ' games') + ' (best ' + k.hi + '), ' + k.w + (k.w === 1 ? ' wicket' : ' wickets') + ' for ' + k.c);
+  const tn = turns();
+  if (tn.length) L.push('', ...tn);
   return L.join('\n');
 }
 
+function pick(id){
+  const v = draft[id] || '';
+  return '<select id="' + id + '"><option value="">Not picked</option>' + shared.squad.map(n => '<option' + (n === v ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
+}
 function gamesView(){
   let h = '<div class="game"><label>Playing<input id="vs" value="' + esc(draft.vs) + '" autocomplete="off"></label><label class="d">Date<input id="dt" type="date" value="' + esc(draft.date) + '"></label></div>'
+    + '<div class="game"><label>Player of the day' + pick('pod') + '</label><label>Mascot' + pick('mascot') + '</label></div>'
     + '<h3>This game</h3>' + cardHTML(nowGame(), false, 'now')
     + '<button class="btn go save" data-a="finish">' + (confirmFinish ? 'Tap again to save and start a new game' : 'Finish and save this game') + '</button>';
   if (!shared.games.length) return h + '<p class="empty">No games saved yet.</p>';
-  h += '<h3>Season totals</h3>' + seasonHTML();
   h += '<h3>Games</h3>';
   h += shared.games.map((g, i) => {
     const t = prep(g).t;
     return '<details' + (shareMsg.id === String(i) ? ' open' : '') + '><summary><span>' + esc(nice(g.date)) + (g.vs ? ' v ' + esc(g.vs) : '') + '<br><span class="sm">' + gap(t.s, t.th, true) + '</span></span><b>' + t.s + ' v ' + t.th + '</b></summary>'
       + cardHTML(g, true, i) + '</details>';
   }).reverse().join('');
+  h += '<details class="more"' + (shareMsg.id === 'season' ? ' open' : '') + '><summary>Season totals</summary>' + seasonHTML() + '</details>';
   return h;
 }
 
@@ -353,7 +378,7 @@ async function act(e){
     if (!confirmFinish) confirmFinish = true;
     else {
       confirmFinish = false;
-      shared.games.push({date: draft.date, vs: draft.vs, minus: shared.minus, kids: shared.squad.map(n => ({name: n, bowl: kidOf(n).bowl, bat: kidOf(n).bat}))});
+      shared.games.push({date: draft.date, vs: draft.vs, pod: draft.pod || '', mascot: draft.mascot || '', minus: shared.minus, kids: shared.squad.map(n => ({name: n, bowl: kidOf(n).bowl, bat: kidOf(n).bat}))});
       ls.set('kc-last', draft);
       draft = fresh(); sel = {bowl:null, bat:null}; keep();
       saveShared();
@@ -372,6 +397,7 @@ $('#app').addEventListener('submit', e => {
 $('#app').addEventListener('input', e => {
   if (e.target.id === 'vs') draft.vs = e.target.value;
   if (e.target.id === 'dt' && e.target.value) draft.date = e.target.value;
+  if (e.target.id === 'pod' || e.target.id === 'mascot'){ draft[e.target.id] = e.target.value; keep(); render(); return; }
   keep();
 });
 

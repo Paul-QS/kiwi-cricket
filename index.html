@@ -37,6 +37,10 @@ input:focus{outline:2px solid var(--accent);outline-offset:2px}
 .team div{flex:1;font-size:13px}
 .team b{display:block;font-size:26px;line-height:1.1}
 .team div:last-child b{color:var(--accent)}
+.res{display:flex;align-items:baseline;gap:14px;padding:6px 8px;margin:0 0 6px;border:1px solid var(--accent);border-radius:4px;font-size:14px}
+.res b{font-size:20px}
+.res .lead{margin-left:auto;font-weight:600;color:var(--accent);text-align:right}
+.sm{font-size:13px;font-weight:400}
 .line{display:block;width:100%;background:none;border:0;border-bottom:1px solid #1e2a3022;padding:8px 6px 9px;text-align:left}
 .line.sel{background:#3d7a6814;box-shadow:inset 4px 0 0 var(--accent)}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px}
@@ -84,6 +88,7 @@ th,td{text-align:right;padding:5px 4px;border-bottom:1px solid #1e2a3022}
 th:first-child,td:first-child{text-align:left}
 th{font-weight:600}
 h3{font-size:17px;margin:18px 0 2px;font-weight:600}
+h4{font-size:15px;margin:14px 0 0;font-weight:600}
 textarea{font:inherit;font-size:14px;width:100%;min-height:90px;border:1px solid var(--ink);padding:8px;color:var(--ink);background:var(--paper)}
 </style>
 </head>
@@ -109,7 +114,7 @@ const nice = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,
 let shared = ls.get('kc-shared') || {squad: [], minus: 3, games: []};
 let tab = ls.get('kc-tab') || 'bat';
 let sel = ls.get('kc-sel') || {bowl:null, bat:null};
-let confirmFinish = false, copied = '';
+let confirmFinish = false, copied = '', shareMsg = {};
 let draft = ls.get('kc-draft');
 
 /* Bowling balls: '0'-'6' runs, 'W' wicket, 'wd' wide, 'nb' no ball. Older 'b' and 'w' read as '0' and 'wd'. */
@@ -130,11 +135,17 @@ const runs = k => k.bat.reduce((a,b) => a + (b === 'W' ? 0 : +b), 0);
 const outs = k => k.bat.filter(b => b === 'W').length;
 const total = (k, m) => runs(k) - outs(k) * (m ?? shared.minus);
 
-function sums(){
+/* Their score: runs off the bat, plus 1 for each wide or no ball, less the same runs off for each wicket we take. */
+function tally(kids, m){
   let r = 0, o = 0, g = 0, w = 0, x = 0;
-  for (const n of shared.squad){ const k = kidOf(n); r += runs(k); o += outs(k); g += given(k); w += wkts(k); x += extras(k, 0); }
-  return {r, o, s: r - o * shared.minus, g, w, x};
+  for (const k of kids){ r += runs(k); o += outs(k); g += given(k); w += wkts(k); x += extras(k, 0); }
+  return {r, o, s: r - o * m, g, w, x, th: g + x - w * m};
 }
+function sums(){ return tally(shared.squad.map(kidOf), shared.minus); }
+const gap = (us, them, done) => us === them ? (done ? 'Tied' : 'Level')
+  : (us > them ? (done ? 'Won by ' : 'We lead by ') + (us - them) : (done ? 'Lost by ' : 'They lead by ') + (them - us));
+const scoreline = t => '<div class="res"><span>Us <b>' + t.s + '</b></span><span>Them <b>' + t.th + '</b></span><span class="lead">' + gap(t.s, t.th) + '</span></div>';
+const theirWork = (t, m) => 'They scored ' + t.th + ': ' + t.g + ' off the bat, ' + t.x + (t.x === 1 ? ' wide or no ball' : ' wides and no balls') + ', less ' + (t.w * m) + ' for ' + t.w + (t.w === 1 ? ' wicket' : ' wickets') + '.';
 
 function boxes(vals, withEx, k){
   let h = '<span class="balls">';
@@ -196,21 +207,102 @@ function kidsView(){
     + '<details><summary>Put a backup back</summary><p class="note">Paste a copied season here. It replaces what is on this phone.</p><textarea id="bk" aria-label="Backup"></textarea><button class="btn go save" data-a="restore">Put it back</button></details>';
 }
 
+/* Scorecards. A game is {date, vs, minus, kids: [{name, bat, bowl}]}. */
+const cnt = (arr, v) => arr.filter(b => b === v).length;
+const ov = l => Math.floor(l / 6) + (l % 6 ? '.' + l % 6 : '');
+const conceded = k => given(k) + cnt(k.bowl, 'wd') + cnt(k.bowl, 'nb');
+function nowGame(){ return {date: draft.date, vs: draft.vs, minus: shared.minus, kids: shared.squad.map(n => ({name: n, bat: kidOf(n).bat, bowl: kidOf(n).bowl}))}; }
+function prep(g){
+  const m = g.minus ?? shared.minus;
+  const kids = g.kids.map(k => ({name: k.name, bat: k.bat, bowl: k.bowl.map(fixBall)}));
+  const bats = kids.filter(k => k.bat.length), bowls = kids.filter(k => k.bowl.length);
+  const t = tally(kids, m);
+  const top = bats.slice().sort((a,b) => runs(b) - runs(a))[0];
+  const best = bowls.slice().sort((a,b) => wkts(b) - wkts(a) || conceded(a) - conceded(b))[0];
+  const wd = kids.reduce((a,k) => a + cnt(k.bowl, 'wd'), 0), nb = kids.reduce((a,k) => a + cnt(k.bowl, 'nb'), 0);
+  return {m, kids, bats, bowls, t, top, best, wd, nb};
+}
+const stars = c => [c.top && runs(c.top) ? 'Most runs: ' + c.top.name + ' ' + runs(c.top) : '', c.best && wkts(c.best) ? 'Best bowling: ' + c.best.name + ' ' + wkts(c.best) + ' for ' + conceded(c.best) : ''].filter(Boolean);
+function cardHTML(g, done, id){
+  const c = prep(g), t = c.t, m = c.m;
+  let h = '<div class="res"><span>Us <b>' + t.s + '</b></span><span>Them <b>' + t.th + '</b></span><span class="lead">' + gap(t.s, t.th, done) + '</span></div>';
+  h += '<h4>Our batting</h4>';
+  if (!c.bats.length) h += '<p class="note">No balls faced yet.</p>';
+  else h += '<table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>Out</th><th>Total</th></tr>'
+    + c.bats.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + runs(k) + '</td><td>' + k.bat.length + '</td><td>' + cnt(k.bat,'4') + '</td><td>' + cnt(k.bat,'6') + '</td><td>' + outs(k) + '</td><td>' + total(k, m) + '</td></tr>').join('')
+    + '<tr><th>Team</th><th>' + t.r + '</th><th>' + c.bats.reduce((a,k) => a + k.bat.length, 0) + '</th><th>' + c.bats.reduce((a,k) => a + cnt(k.bat,'4'), 0) + '</th><th>' + c.bats.reduce((a,k) => a + cnt(k.bat,'6'), 0) + '</th><th>' + t.o + '</th><th>' + t.s + '</th></tr></table>'
+    + '<p class="note">' + t.r + ' runs, less ' + (t.o * m) + ' for ' + t.o + ' out, is ' + t.s + '.</p>';
+  h += '<h4>Our bowling</h4>';
+  if (!c.bowls.length) h += '<p class="note">No balls bowled yet.</p>';
+  else h += '<table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Wd</th><th>Nb</th></tr>'
+    + c.bowls.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + ov(legal(k)) + '</td><td>' + conceded(k) + '</td><td>' + wkts(k) + '</td><td>' + cnt(k.bowl,'wd') + '</td><td>' + cnt(k.bowl,'nb') + '</td></tr>').join('')
+    + '<tr><th>Team</th><th>' + ov(c.bowls.reduce((a,k) => a + legal(k), 0)) + '</th><th>' + (t.g + t.x) + '</th><th>' + t.w + '</th><th>' + c.wd + '</th><th>' + c.nb + '</th></tr></table>'
+    + '<p class="note">' + theirWork(t, m) + '</p>';
+  const s = stars(c);
+  if (s.length) h += '<p class="note">' + esc(s.join('. ')) + '.</p>';
+  return h + '<button class="btn save" data-a="share" data-g="' + id + '">' + (shareMsg.id === String(id) ? shareMsg.text : 'Share this card') + '</button>';
+}
+function cardText(g, done){
+  const c = prep(g), t = c.t, m = c.m;
+  const L = ['Kiwi Cricket' + (g.vs ? ' v ' + g.vs : '') + ', ' + nice(g.date), 'Us ' + t.s + ', them ' + t.th + '. ' + gap(t.s, t.th, done) + '.', '', 'OUR BATTING'];
+  for (const k of c.bats){
+    const bits = [runs(k) + ' off ' + k.bat.length + ' balls'];
+    if (cnt(k.bat,'4')) bits.push(cnt(k.bat,'4') + ' x 4');
+    if (cnt(k.bat,'6')) bits.push(cnt(k.bat,'6') + ' x 6');
+    if (outs(k)) bits.push('out ' + outs(k));
+    L.push(k.name + ': ' + bits.join(', ') + '. Total ' + total(k, m));
+  }
+  L.push('Team: ' + t.r + ' runs, ' + t.o + ' out (less ' + (t.o * m) + '), ' + t.s, '', 'OUR BOWLING');
+  for (const k of c.bowls){
+    const bits = [ov(legal(k)) + ' overs', conceded(k) + ' runs', wkts(k) + (wkts(k) === 1 ? ' wicket' : ' wickets')];
+    const ex = cnt(k.bowl,'wd') + cnt(k.bowl,'nb');
+    if (ex) bits.push(ex + ' wd/nb');
+    L.push(k.name + ': ' + bits.join(', '));
+  }
+  L.push('Extras: ' + c.wd + (c.wd === 1 ? ' wide, ' : ' wides, ') + c.nb + (c.nb === 1 ? ' no ball' : ' no balls'), theirWork(t, m));
+  const s = stars(c);
+  if (s.length) L.push('', ...s);
+  return L.join('\n');
+}
+function season(){
+  const p = {};
+  for (const g of shared.games){
+    const m = g.minus ?? shared.minus;
+    for (const k0 of g.kids){
+      const k = {bat: k0.bat, bowl: k0.bowl.map(fixBall)};
+      if (!k.bat.length && !k.bowl.length) continue;
+      const s = p[k0.name] || (p[k0.name] = {name: k0.name, g: 0, r: 0, b: 0, o: 0, tot: 0, w: 0, lb: 0, c: 0, hi: 0});
+      s.g++; s.r += runs(k); s.b += k.bat.length; s.o += outs(k); s.tot += total(k, m); s.w += wkts(k); s.lb += legal(k); s.c += conceded(k); s.hi = Math.max(s.hi, runs(k));
+    }
+  }
+  return Object.values(p).sort((a,b) => b.r - a.r);
+}
+function seasonHTML(){
+  const s = season();
+  return '<table><tr><th>Kid</th><th>Gms</th><th>R</th><th>Best</th><th>Out</th><th>W</th><th>R off</th></tr>'
+    + s.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + k.g + '</td><td>' + k.r + '</td><td>' + k.hi + '</td><td>' + k.o + '</td><td>' + k.w + '</td><td>' + k.c + '</td></tr>').join('') + '</table>'
+    + '<p class="note">R is runs scored. Best is the most in one game. W is wickets taken. R off is runs given away bowling.</p>'
+    + '<button class="btn save" data-a="share" data-g="season">' + (shareMsg.id === 'season' ? shareMsg.text : 'Share season totals') + '</button>';
+}
+function seasonText(){
+  const gs = shared.games, won = gs.filter(g => { const t = prep(g).t; return t.s > t.th; }).length, lost = gs.filter(g => { const t = prep(g).t; return t.s < t.th; }).length;
+  const L = ['Kiwi Cricket season, ' + gs.length + (gs.length === 1 ? ' game' : ' games') + ': won ' + won + ', lost ' + lost + (gs.length - won - lost ? ', tied ' + (gs.length - won - lost) : ''), ''];
+  for (const k of season()) L.push(k.name + ': ' + k.r + ' runs in ' + k.g + (k.g === 1 ? ' game' : ' games') + ' (best ' + k.hi + '), ' + k.w + (k.w === 1 ? ' wicket' : ' wickets') + ' for ' + k.c);
+  return L.join('\n');
+}
+
 function gamesView(){
-  const t = sums();
   let h = '<div class="game"><label>Playing<input id="vs" value="' + esc(draft.vs) + '" autocomplete="off"></label><label class="d">Date<input id="dt" type="date" value="' + esc(draft.date) + '"></label></div>'
-    + '<p class="note">This game: we scored ' + t.s + ' (' + t.r + ' runs, ' + t.o + ' out). They scored ' + t.g + ' off the bat, with ' + t.x + (t.x === 1 ? ' wide or no ball' : ' wides and no balls') + ', and lost ' + t.w + (t.w === 1 ? ' wicket' : ' wickets') + '.</p>'
+    + '<h3>This game</h3>' + cardHTML(nowGame(), false, 'now')
     + '<button class="btn go save" data-a="finish">' + (confirmFinish ? 'Tap again to save and start a new game' : 'Finish and save this game') + '</button>';
   if (!shared.games.length) return h + '<p class="empty">No games saved yet.</p>';
-  h += '<h3>This season</h3>';
-  h += shared.games.slice().reverse().map(g => {
-    const m = g.minus ?? shared.minus;
-    const r = g.kids.reduce((a,k) => a + runs(k), 0), o = g.kids.reduce((a,k) => a + outs(k), 0);
-    return '<details><summary><span>' + esc(nice(g.date)) + (g.vs ? ' v ' + esc(g.vs) : '') + '</span><b>' + (r - o*m) + '</b></summary>'
-      + '<table><tr><th>Kid</th><th>Runs</th><th>Out</th><th>Total</th><th>Wkts</th><th>Given</th></tr>'
-      + g.kids.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + runs(k) + '</td><td>' + outs(k) + '</td><td>' + total(k, m) + '</td><td>' + wkts(k) + '</td><td>' + given(k) + '</td></tr>').join('')
-      + '<tr><th>Team</th><th>' + r + '</th><th>' + o + '</th><th>' + (r - o*m) + '</th><th></th><th></th></tr></table></details>';
-  }).join('');
+  h += '<h3>Season totals</h3>' + seasonHTML();
+  h += '<h3>Games</h3>';
+  h += shared.games.map((g, i) => {
+    const t = prep(g).t;
+    return '<details' + (shareMsg.id === String(i) ? ' open' : '') + '><summary><span>' + esc(nice(g.date)) + (g.vs ? ' v ' + esc(g.vs) : '') + '<br><span class="sm">' + gap(t.s, t.th, true) + '</span></span><b>' + t.s + ' v ' + t.th + '</b></summary>'
+      + cardHTML(g, true, i) + '</details>';
+  }).reverse().join('');
   return h;
 }
 
@@ -218,8 +310,9 @@ function render(){
   const t = sums();
   const tabs = [['bat','Bat'],['bowl','Bowl'],['kids','Kids'],['games','Games']];
   let body = '';
-  if (tab === 'bat') body = '<div class="team"><div>Runs<b>' + t.r + '</b></div><div>Outs<b>' + t.o + '</b></div><div>Score<b>' + t.s + '</b></div></div>' + lines('bat');
-  if (tab === 'bowl') body = '<div class="team"><div>Runs off bat<b>' + t.g + '</b></div><div>Extras<b>' + t.x + '</b></div><div>Wickets<b>' + t.w + '</b></div></div>' + lines('bowl');
+  if (tab === 'bat' || tab === 'bowl') body = scoreline(t);
+  if (tab === 'bat') body += '<div class="team"><div>Runs<b>' + t.r + '</b></div><div>Outs<b>' + t.o + '</b></div><div>Score<b>' + t.s + '</b></div></div>' + lines('bat');
+  if (tab === 'bowl') body += '<div class="team"><div>Runs off bat<b>' + t.g + '</b></div><div>Extras<b>' + t.x + '</b></div><div>Wickets<b>' + t.w + '</b></div></div>' + lines('bowl');
   if (tab === 'kids') body = kidsView();
   if (tab === 'games') body = gamesView();
   const m = $('#app');
@@ -237,6 +330,7 @@ async function act(e){
   const a = b.dataset.a;
   if (a !== 'finish') confirmFinish = false;
   if (a !== 'copy') copied = '';
+  if (a !== 'share') shareMsg = {};
   const kind = tab, n = sel[kind];
   if (a === 'tab') tab = b.dataset.t;
   if (a === 'pick') sel[kind] = b.dataset.n;
@@ -246,6 +340,14 @@ async function act(e){
   if (a === 'up'){ const i = +b.dataset.i; [shared.squad[i-1], shared.squad[i]] = [shared.squad[i], shared.squad[i-1]]; saveShared(); }
   if (a === 'minus'){ shared.minus = Math.max(0, Math.min(20, shared.minus + +b.dataset.v)); saveShared(); }
   if (a === 'copy'){ try { await navigator.clipboard.writeText(JSON.stringify({kiwiCricket: 1, shared, draft})); copied = 'Copied. Paste it into an email or a note.'; } catch(err){ copied = 'Could not copy on this phone'; } }
+  if (a === 'share'){
+    const id = b.dataset.g;
+    const text = id === 'season' ? seasonText() : cardText(id === 'now' ? nowGame() : shared.games[+id], id !== 'now');
+    let msg = 'Shared';
+    try { if (navigator.share) await navigator.share({text}); else { await navigator.clipboard.writeText(text); msg = 'Copied. Paste it into a message.'; } }
+    catch(err){ msg = err && err.name === 'AbortError' ? 'Share this card' : 'Could not share on this phone'; }
+    shareMsg = {id, text: id === 'season' && msg === 'Share this card' ? 'Share season totals' : msg};
+  }
   if (a === 'restore'){ try { const d = JSON.parse($('#bk').value); if (!d.shared || !Array.isArray(d.shared.squad)) throw 0; shared = d.shared; draft = d.draft || fresh(); saveShared(); copied = 'Backup put back'; } catch(err){ copied = 'That paste is not a backup from this app'; } }
   if (a === 'finish'){
     if (!confirmFinish) confirmFinish = true;
